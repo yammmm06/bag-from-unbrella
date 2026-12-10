@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SWIFT WARS - 絕地 iOS 開發者之路</title>
+    <!-- 引入 Tailwind CSS 以輔助排版與響應式設計 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Google Fonts 以獲得更具科幻感與電影感的字體 -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&family=Orbitron:wght@700;900&display=swap" rel="stylesheet">
+    <style>
+        /* 基礎設定：全黑背景、隱藏卷軸 */
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #000;
+            color: #feda4a;
+            font-family: 'Noto Sans TC', sans-serif;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        /* 星空畫布 */
+        #starfield {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+        }
+
+        /* 頂部與底部漸層遮罩，讓文字在遠方自然消失 */
+        .fade-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 35vh;
+            background: linear-gradient(to bottom, rgba(0,0,0,1) 15%, rgba(0,0,0,0) 100%);
+            z-index: 10;
+            pointer-events: none;
+        }
+
+        /* 階段一：藍色開場白 ("在不久的將來，一個充滿程式碼的銀河系...") */
+        .intro-text {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: #4bd5ee;
+            font-size: clamp(1.2rem, 3vw, 2.2rem);
+            font-weight: 400;
+            width: 85%;
+            max-width: 800px;
+            line-height: 1.6;
+            opacity: 0;
+            z-index: 5;
+            text-align: left;
+        }
+
+        .animate-intro {
+            animation: introFade 6s ease-in-out forwards;
+        }
+
+        @keyframes introFade {
+            0% { opacity: 0; }
+            20% { opacity: 1; }
+            80% { opacity: 1; }
+            100% { opacity: 0; }
+        }
+
+        /* 階段二：經典縮放 LOGO */
+        .logo-container {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 5;
+            text-align: center;
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .star-wars-logo {
+            font-family: 'Orbitron', 'Noto Sans TC', sans-serif;
+            font-weight: 900;
+            color: #000;
+            -webkit-text-stroke: 3px #feda4a;
+            text-shadow: 0 0 15px rgba(254, 218, 74, 0.4);
+            line-height: 0.95;
+            letter-spacing: 0.05em;
+            font-size: clamp(3.5rem, 12vw, 9rem);
+        }
+
+        .logo-sub {
+            font-family: 'Noto Sans TC', sans-serif;
+            font-weight: 900;
+            color: #feda4a;
+            font-size: clamp(1rem, 3vw, 2rem);
+            letter-spacing: 0.3em;
+            margin-top: 10px;
+        }
+
+        .animate-logo {
+            animation: logoZoom 9s cubic-bezier(0.165, 0.84, 0.44, 1) forwards;
+        }
+
+        @keyframes logoZoom {
+            0% {
+                opacity: 1;
+                transform: translate(-50%, -50%) scale(2.2);
+            }
+            75% {
+                opacity: 1;
+            }
+            100% {
+                opacity: 0;
+                transform: translate(-50%, -50%) scale(0.01);
+            }
+        }
+
+        /* 階段三：3D 透視滾動字幕 (Crawl) */
+        .crawl-stage {
+            position: relative;
+            width: 100%;
+            height: 100vh;
+            perspective: 380px; /* 決定 3D 傾斜的強烈程度 */
+            overflow: hidden;
+            z-index: 4;
+            display: flex;
+            justify-content: center;
+        }
+
+        .crawl-content {
+            position: relative;
+            top: 100%; /* 從畫面最下方開始 */
+            width: 90%;
+            max-width: 750px;
+            color: #feda4a;
+            font-size: clamp(1.3rem, 3.2vw, 2.3rem);
+            font-weight: 700;
+            line-height: 1.8;
+            text-align: justify;
+            transform-origin: 50% 100%;
+            /* 預設傾斜角度，動畫會覆蓋 translateZ 與 translateY */
+            transform: rotateX(24deg);
+        }
+
+        .crawl-title {
+            text-align: center;
+            margin-bottom: 2.5rem;
+        }
+
+        .crawl-title p {
+            font-size: 0.8em;
+            letter-spacing: 0.15em;
+            margin-bottom: 0.5rem;
+        }
+
+        .crawl-title h1 {
+            font-size: 1.4em;
+            font-weight: 900;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+        }
+
+        .crawl-content p {
+            margin-bottom: 1.8em;
+        }
+
+        .animate-crawl {
+            /* 字幕滾動總時長 55 秒，可依需求調整 */
+            animation: crawlScroll 55s linear forwards;
+        }
+
+        @keyframes crawlScroll {
+            0% {
+                top: 100%;
+                transform: rotateX(24deg) translateZ(0);
+            }
+            100% {
+                top: -280%;
+                transform: rotateX(24deg) translateZ(-2500px);
+            }
+        }
+
+        /* 互動按鈕樣式 */
+        .sci-fi-btn {
+            background: rgba(0, 0, 0, 0.7);
+            border: 2px solid #feda4a;
+            color: #feda4a;
+            box-shadow: 0 0 15px rgba(254, 218, 74, 0.3), inset 0 0 10px rgba(254, 218, 74, 0.2);
+            transition: all 0.3s ease;
+        }
+
+        .sci-fi-btn:hover {
+            background: #feda4a;
+            color: #000;
+            box-shadow: 0 0 25px rgba(254, 218, 74, 0.8);
+            transform: scale(1.05);
+        }
+
+        /* 故事結束後的學院主畫面 (Landing Page) */
+        #academy-hub {
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 1.5s ease-in-out;
+        }
+
+        #academy-hub.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .glass-card {
+            background: rgba(15, 23, 42, 0.75);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(254, 218, 74, 0.3);
+            transition: transform 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .glass-card:hover {
+            transform: translateY(-6px);
+            border-color: #feda4a;
+            box-shadow: 0 10px 30px -10px rgba(254, 218, 74, 0.3);
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 動態星空背景 Canvas -->
+    <canvas id="starfield"></canvas>
+
+    <!-- 頂部漸層黑幕（讓遠去的字幕淡出） -->
+    <div id="fade-overlay" class="fade-overlay hidden"></div>
+
+    <!-- 初始啟動遮罩 (因為瀏覽器限制自動播放音效，需要使用者點擊觸發) -->
+    <div id="start-screen" class="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/90 p-6 text-center">
+        <div class="mb-6 inline-block rounded-full border border-yellow-400/40 bg-yellow-400/10 px-4 py-1 text-xs tracking-widest text-yellow-300">
+            IOS DEVELOPER CHRONICLES
+        </div>
+        <h1 class="mb-4 text-3xl font-black tracking-wider text-white sm:text-5xl">
+            準備好覺醒你的 <span class="text-yellow-400">Swift 原力</span> 了嗎？
+        </h1>
+        <p class="mb-8 max-w-md text-sm text-gray-400 sm:text-base">
+            建議開啟音效以獲得最佳的史詩級星際體驗。點擊下方按鈕展開你的 iOS App 開發冒險。
+        </p>
+        <div class="flex flex-col gap-4 sm:flex-row">
+            <button id="btn-start-with-sound" class="sci-fi-btn rounded-lg px-8 py-4 text-lg font-bold tracking-widest cursor-pointer">
+                ▶ 啟動原力 (含史詩音效)
+            </button>
+            <button id="btn-start-mute" class="rounded-lg border border-gray-600 px-6 py-4 text-sm font-medium text-gray-300 hover:border-white hover:text-white transition cursor-pointer">
+                靜音觀看字幕
+            </button>
+        </div>
+    </div>
+
+    <!-- 右上角控制列 (重播、音效開關、跳過動畫) -->
+    <div id="controls" class="fixed top-4 right-4 z-40 hidden flex items-center gap-2 sm:gap-3">
+        <button id="btn-toggle-audio" class="rounded-lg border border-yellow-400/50 bg-black/60 px-3 py-2 text-xs text-yellow-400 hover:bg-yellow-400 hover:text-black transition cursor-pointer" title="切換音效">
+            🔊 音效：開
+        </button>
+        <button id="btn-replay" class="rounded-lg border border-yellow-400/50 bg-black/60 px-3 py-2 text-xs text-yellow-400 hover:bg-yellow-400 hover:text-black transition cursor-pointer">
+            ↺ 重播前傳
+        </button>
+        <button id="btn-skip" class="rounded-lg border border-white/40 bg-black/60 px-3 py-2 text-xs text-white hover:bg-white hover:text-black transition cursor-pointer">
+            跳過字幕 ⏭
+        </button>
+    </div>
+
+    <!-- 電影開場動畫舞台 -->
+    <div id="cinema-container" class="relative w-full h-full hidden">
+        <!-- 1. 藍色引導語 -->
+        <div id="intro-text" class="intro-text">
+            在不久的將來，一個充滿無限創意與程式碼的數位銀河系裡……
+        </div>
+
+        <!-- 2. 縮放標題 LOGO -->
+        <div id="logo-container" class="logo-container">
+            <div class="star-wars-logo">SWIFT<br>WARS</div>
+            <div class="logo-sub">絕地 iOS 開發者崛起</div>
+        </div>
+
+        <!-- 3. 3D 傾斜向上滾動字幕 -->
+        <div class="crawl-stage">
+            <div id="crawl-content" class="crawl-content">
+                <div class="crawl-title">
+                    <p>第四部曲：Xcode 的新希望</p>
+                    <h1>從零開始的 iOS 冒險</h1>
+                </div>
+
+                <p>
+                    這是一個充滿挑戰的時代。無數懷抱夢想的創作者，正試圖突破「不會寫程式」的黑暗帝國封鎖，渴望將腦海中的絕妙點子，化為真實運作在 iPhone 上的應用程式。
+                </p>
+
+                <p>
+                    在漫長的探索中，反抗軍的工程師們發現了傳說中的神兵利器——簡潔而強大的 <span class="text-white">SWIFT 語言</span>，以及視覺化建構宇宙的 <span class="text-white">SWIFTUI 框架</span>。
+                </p>
+
+                <p>
+                    然而，通往 App Store 的航道依然險惡。記憶體洩漏的隕石群、Auto Layout 崩潰的黑洞，以及無數個深夜的 Bug 帝國軍團，正考驗著每一位學徒的意志。
+                </p>
+
+                <p>
+                    現在，你收到了一段來自「蘋果原力學院」的加密全息訊息。只要掌握變數、閉包與非同步處理的奧秘，你就能親手打造出改變世界的 iOS App。
+                </p>
+
+                <p>
+                    啟動你的 Mac，開啟 Xcode 引擎。願 Swift 原力與你同在……
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <!-- 字幕結束後顯示的「iOS 開發學習首頁」 -->
+    <main id="academy-hub" class="fixed inset-0 z-30 flex items-center justify-center overflow-y-auto p-4 sm:p-8">
+        <div class="w-full max-w-5xl my-auto py-8">
+            <!-- 頂部標題區 -->
+            <div class="text-center mb-10">
+                <span class="inline-block rounded-full border border-yellow-400/50 bg-yellow-400/10 px-4 py-1 text-xs font-bold tracking-widest text-yellow-400 mb-3">
+                    MISSION BRIEFING • 任務簡報
+                </span>
+                <h2 class="text-3xl sm:text-5xl font-black text-white tracking-tight mb-4">
+                    歡迎來到 <span class="text-yellow-400">iOS 原力訓練基地</span>
+                </h2>
+                <p class="text-gray-300 max-w-2xl mx-auto text-sm sm:text-base">
+                    故事才剛剛開始。選擇你的訓練路徑，從第一行 Swift 程式碼開始，逐步掌握打造上架級 App 的核心技術。
+                </p>
+            </div>
+
+            <!-- 三大修煉階段卡片 -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
+                <!-- 階段一 -->
+                <div class="glass-card rounded-2xl p-6 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-4">
+                            <span class="text-xs font-bold uppercase tracking-wider text-cyan-400">Level 01 • 學徒</span>
+                            <span class="text-2xl">⚔️</span>
+                        </div>
+                        <h3 class="text-xl font-bold text-white mb-2">Swift 語法光劍術</h3>
+                        <p class="text-gray-400 text-sm leading-relaxed mb-4">
+                            掌握變數、常數、Optional 安全機制、閉包 (Closures) 與物件導向思維，建立穩固的程式邏輯基礎。
+                        </p>
+                    </div>
+                    <div class="pt-4 border-t border-gray-800 flex items-center justify-between text-xs text-yellow-400 font-semibold">
+                        <span>預計航程：2 週</span>
+                        <span>基礎必修 →</span>
+                    </div>
+                </div>
+
+                <!-- 階段二 -->
+                <div class="glass-card rounded-2xl p-6 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-4">
+                            <span class="text-xs font-bold uppercase tracking-wider text-yellow-400">Level 02 • 騎士</span>
+                            <span class="text-2xl">📱</span>
+                        </div>
+                        <h3 class="text-xl font-bold text-white mb-2">SwiftUI 介面原力</h3>
+                        <p class="text-gray-400 text-sm leading-relaxed mb-4">
+                            使用宣告式語法快速建構流暢動畫、響應式版面配置與深色模式，讓你的 App 擁有絕佳的使用者體驗。
+                        </p>
+                    </div>
+                    <div class="pt-4 border-t border-gray-800 flex items-center justify-between text-xs text-yellow-400 font-semibold">
+                        <span>預計航程：3 週</span>
+                        <span>實戰核心 →</span>
+                    </div>
+                </div>
+
+                <!-- 階段三 -->
+                <div class="glass-card rounded-2xl p-6 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-4">
+                            <span class="text-xs font-bold uppercase tracking-wider text-purple-400">Level 03 • 大師</span>
+                            <span class="text-2xl">🚀</span>
+                        </div>
+                        <h3 class="text-xl font-bold text-white mb-2">API 連線與星際上架</h3>
+                        <p class="text-gray-400 text-sm leading-relaxed mb-4">
+                            串接雲端 RESTful API、使用 SwiftData 儲存本機資料，並完成憑證設定，將作品正式發射至 App Store！
+                        </p>
+                    </div>
+                    <div class="pt-4 border-t border-gray-800 flex items-center justify-between text-xs text-yellow-400 font-semibold">
+                        <span>預計航程：3 週</span>
+                        <span>終極試煉 →</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 底部行動呼籲按鈕 -->
+            <div class="flex flex-col sm:flex-row items-center justify-center gap-4">
+                <button id="btn-join-course" class="sci-fi-btn w-full sm:w-auto rounded-xl px-8 py-4 text-base font-bold tracking-wider cursor-pointer">
+                    開啟第一堂課：Hello, Swift!
+                </button>
+                <button id="btn-watch-again" class="w-full sm:w-auto rounded-xl border border-gray-600 bg-black/50 px-6 py-4 text-sm font-medium text-gray-300 hover:border-yellow-400 hover:text-yellow-400 transition cursor-pointer">
+                    再次觀看星際開場字幕
+                </button>
+            </div>
+        </div>
+    </main>
+
+    <!-- 自訂互動提示框 (取代 alert) -->
+    <div id="toast-modal" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 hidden rounded-xl border border-yellow-400 bg-gray-900/95 px-6 py-4 text-center shadow-2xl">
+        <p id="toast-message" class="text-sm font-medium text-yellow-300"></p>
+    </div>
+
+    <script>
+        /**
+         * 1. 動態星空背景生成器 (Canvas)
+         */
+        const canvas = document.getElementById('starfield');
+        const ctx = canvas.getContext('2d');
+        let stars = [];
+        const numStars = 350;
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            initStars();
+        }
+
+        function initStars() {
+            stars = [];
+            for (let i = 0; i < numStars; i++) {
+                stars.push({
+                    x: Math.random() * canvas.width,
+                    y: Math.random() * canvas.height,
+                    radius: Math.random() * 1.6 + 0.3,
+                    alpha: Math.random(),
+                    twinkleSpeed: (Math.random() * 0.02) + 0.005
+                });
+            }
+        }
+
+        function animateStars() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            stars.forEach(star => {
+                star.alpha += star.twinkleSpeed;
+                if (star.alpha > 1 || star.alpha < 0.2) {
+                    star.twinkleSpeed = -star.twinkleSpeed;
+                }
+                ctx.beginPath();
+                ctx.arc(star.x, star.y, star.radius, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(255, 255, 255, ${star.alpha})`;
+                ctx.fill();
+            });
+            requestAnimationFrame(animateStars);
+        }
+
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+        animateStars();
+
+        /**
+         * 2. Web Audio API 史詩感合成音效 (無需外部 MP3 檔案)
+         * 模擬類似星際大戰開場的銅管和弦與宇宙低音氛圍
+         */
+        let audioCtx = null;
+        let isMuted = false;
+        let masterGain = null;
+        let audioTimers = [];
+
+        function initAudio() {
+            if (!audioCtx) {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                audioCtx = new AudioContext();
+                masterGain = audioCtx.createGain();
+                masterGain.connect(audioCtx.destination);
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+            masterGain.gain.setValueAtTime(isMuted ? 0 : 0.35, audioCtx.currentTime);
+        }
+
+        function clearAudioTimers() {
+            audioTimers.forEach(id => clearTimeout(id));
+            audioTimers = [];
+        }
+
+        // 播放單個合成銅管音符
+        function playBrassNote(freq, startTime, duration, volume = 0.3) {
+            if (!audioCtx || isMuted) return;
+
+            const osc1 = audioCtx.createOscillator();
+            const osc2 = audioCtx.createOscillator();
+            const filter = audioCtx.createBiquadFilter();
+            const noteGain = audioCtx.createGain();
+
+            // 使用鋸齒波疊加營造銅管樂器的厚實感
+            osc1.type = 'sawtooth';
+            osc2.type = 'sawtooth';
+            osc1.frequency.setValueAtTime(freq, startTime);
+            osc2.frequency.setValueAtTime(freq * 1.004, startTime); // 微幅走音增加合唱厚度
+
+            // 低通濾波器模擬銅管吹奏的明亮變化
+            filter.type = 'lowpass';
+            filter.frequency.setValueAtTime(400, startTime);
+            filter.frequency.exponentialRampToValueAtTime(2200, startTime + 0.12);
+            filter.frequency.exponentialRampToValueAtTime(900, startTime + duration);
+
+            // 音量包絡線 (ADSR)
+            noteGain.gain.setValueAtTime(0.001, startTime);
+            noteGain.gain.linearRampToValueAtTime(volume, startTime + 0.08);
+            noteGain.gain.setValueAtTime(volume * 0.85, startTime + duration - 0.15);
+            noteGain.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
+
+            osc1.connect(filter);
+            osc2.connect(filter);
+            filter.connect(noteGain);
+            noteGain.connect(masterGain);
+
+            osc1.start(startTime);
+            osc2.start(startTime);
+            osc1.stop(startTime + duration + 0.05);
+            osc2.stop(startTime + duration + 0.05);
+        }
+
+        // 播放經典風格開場主題旋律 (在 LOGO 出現時響起)
+        function playEpicFanfare() {
+            if (!audioCtx || isMuted) return;
+            const now = audioCtx.currentTime;
+
+            // 致敬經典五度跳躍的進行曲節奏 (Bb 大調)
+            const melody = [
+                // 三連音前奏
+                { f: 233.08, t: 0.0, d: 0.22, v: 0.25 }, // Bb3
+                { f: 233.08, t: 0.25, d: 0.22, v: 0.25 },
+                { f: 233.08, t: 0.50, d: 0.22, v: 0.25 },
+                // 主題震撼和弦 (Bb4 -> F5)
+                { f: 466.16, t: 0.75, d: 1.4, v: 0.45 },  // Bb4
+                { f: 233.08, t: 0.75, d: 1.4, v: 0.35 },  // 低音 Bb3
+                { f: 698.46, t: 2.20, d: 1.4, v: 0.45 },  // F5
+                // 下降三連音 (Eb5 - D5 - C5 -> Bb5)
+                { f: 622.25, t: 3.65, d: 0.25, v: 0.35 }, // Eb5
+                { f: 587.33, t: 3.92, d: 0.25, v: 0.35 }, // D5
+                { f: 523.25, t: 4.20, d: 0.25, v: 0.35 }, // C5
+                { f: 932.33, t: 4.48, d: 1.5, v: 0.45 },  // Bb5
+                { f: 698.46, t: 6.05, d: 0.9, v: 0.35 },  // F5
+                // 第二組三連音
+                { f: 622.25, t: 7.00, d: 0.25, v: 0.32 },
+                { f: 587.33, t: 7.27, d: 0.25, v: 0.32 },
+                { f: 523.25, t: 7.55, d: 0.25, v: 0.32 },
+                { f: 932.33, t: 7.82, d: 1.4, v: 0.40 },
+                { f: 698.46, t: 9.30, d: 1.2, v: 0.30 }
+            ];
+
+            melody.forEach(n => {
+                playBrassNote(n.f, now + n.t, n.d, n.v);
+            });
+        }
+
+        /**
+         * 3. 動畫流程控制系統
+         */
+        const startScreen = document.getElementById('start-screen');
+        const controls = document.getElementById('controls');
+        const cinemaContainer = document.getElementById('cinema-container');
+        const fadeOverlay = document.getElementById('fade-overlay');
+        const introText = document.getElementById('intro-text');
+        const logoContainer = document.getElementById('logo-container');
+        const crawlContent = document.getElementById('crawl-content');
+        const academyHub = document.getElementById('academy-hub');
+
+        let sequenceTimers = [];
+
+        function clearSequenceTimers() {
+            sequenceTimers.forEach(id => clearTimeout(id));
+            sequenceTimers = [];
+        }
+
+        function resetAnimations() {
+            clearSequenceTimers();
+            clearAudioTimers();
+
+            // 隱藏主畫面，顯示電影院容器
+            academyHub.classList.remove('active');
+            cinemaContainer.classList.remove('hidden');
+            fadeOverlay.classList.remove('hidden');
+
+            // 移除舊的動畫 class 並強制瀏覽器重繪 (Reflow) 以重新觸發 CSS 動畫
+            introText.classList.remove('animate-intro');
+            logoContainer.classList.remove('animate-logo');
+            crawlContent.classList.remove('animate-crawl');
+
+            void introText.offsetWidth;
+            void logoContainer.offsetWidth;
+            void crawlContent.offsetWidth;
+        }
+
+        function startStarWarsSequence() {
+            resetAnimations();
+
+            // 0秒：開始播放藍色開場文字
+            introText.classList.add('animate-intro');
+
+            // 6.2秒：藍色文字淡出後，LOGO 震撼登場並響起主題曲
+            const t1 = setTimeout(() => {
+                logoContainer.classList.add('animate-logo');
+                playEpicFanfare();
+            }, 6200);
+
+            // 11.5秒：當 LOGO 縮小至遠方時，3D 黃色字幕開始向上滾動
+            const t2 = setTimeout(() => {
+                crawlContent.classList.add('animate-crawl');
+            }, 11500);
+
+            // 62秒：字幕滾動完畢，平滑切換至 iOS 開發者學院主畫面
+            const t3 = setTimeout(() => {
+                showAcademyHub();
+            }, 62000);
+
+            sequenceTimers.push(t1, t2, t3);
+        }
+
+        function showAcademyHub() {
+            clearSequenceTimers();
+            cinemaContainer.classList.add('hidden');
+            fadeOverlay.classList.add('hidden');
+            academyHub.classList.add('active');
+        }
+
+        // 顯示自訂訊息提示
+        function showToast(msg) {
+            const modal = document.getElementById('toast-modal');
+            const msgEl = document.getElementById('toast-message');
+            msgEl.textContent = msg;
+            modal.classList.remove('hidden');
+            setTimeout(() => {
+                modal.classList.add('hidden');
+            }, 3500);
+        }
+
+        /**
+         * 4. 按鈕事件綁定
+         */
+        document.getElementById('btn-start-with-sound').addEventListener('click', () => {
+            isMuted = false;
+            initAudio();
+            updateAudioBtnUI();
+            startScreen.classList.add('hidden');
+            controls.classList.remove('hidden');
+            startStarWarsSequence();
+        });
+
+        document.getElementById('btn-start-mute').addEventListener('click', () => {
+            isMuted = true;
+            updateAudioBtnUI();
+            startScreen.classList.add('hidden');
+            controls.classList.remove('hidden');
+            startStarWarsSequence();
+        });
+
+        function updateAudioBtnUI() {
+            const btn = document.getElementById('btn-toggle-audio');
+            btn.textContent = isMuted ? '🔇 音效：關' : '🔊 音效：開';
+        }
+
+        document.getElementById('btn-toggle-audio').addEventListener('click', () => {
+            isMuted = !isMuted;
+            if (!isMuted) {
+                initAudio();
+            } else if (masterGain && audioCtx) {
+                masterGain.gain.setValueAtTime(0, audioCtx.currentTime);
+            }
+            updateAudioBtnUI();
+        });
+
+        document.getElementById('btn-replay').addEventListener('click', () => {
+            if (!isMuted) initAudio();
+            startStarWarsSequence();
+        });
+
+        document.getElementById('btn-watch-again').addEventListener('click', () => {
+            if (!isMuted) initAudio();
+            startStarWarsSequence();
+        });
+
+        document.getElementById('btn-skip').addEventListener('click', () => {
+            showAcademyHub();
+        });
+
+        document.getElementById('btn-join-course').addEventListener('click', () => {
+            showToast('🚀 Xcode 引擎已啟動！準備進入第一堂課：Swift 變數與常數的奧秘。');
+        });
+    </script>
+</body>
+</html>
