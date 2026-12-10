@@ -1,0 +1,1280 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>雨傘手作・星級再造</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Tone.js 用於合成互動音效 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- 引入 Google Fonts: Noto Sans TC -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet">
+    
+    <style>
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background-color: #FFFDF7;
+            user-select: none;
+            -webkit-user-select: none;
+            overflow-x: hidden;
+            touch-action: manipulation;
+        }
+
+        /* 模擬圖卡外框風格 */
+        .story-card {
+            background-color: #FCE2B6;
+            border-radius: 28px;
+            padding: 18px;
+            box-shadow: 0 12px 30px rgba(180, 130, 70, 0.18), inset 0 2px 4px rgba(255, 255, 255, 0.7);
+            border: 3px solid #F3CFA0;
+        }
+
+        .story-canvas-box {
+            background-color: #FFFBF0;
+            border-radius: 20px;
+            border: 3px solid #D9B382;
+            position: relative;
+            overflow: hidden;
+            box-shadow: inset 0 4px 10px rgba(160, 110, 50, 0.08);
+        }
+
+        /* 步驟徽章 */
+        .step-badge {
+            background-color: #FFFFFF;
+            border: 3px solid #B87333;
+            color: #B87333;
+            box-shadow: 0 4px 8px rgba(184, 115, 51, 0.2);
+        }
+
+        /* 遊戲按鈕動態效果 */
+        .game-btn {
+            background: linear-gradient(180deg, #FF7B54 0%, #E85A32 100%);
+            border: 3px solid #FFFFFF;
+            box-shadow: 0 6px 0 #B53D1B, 0 10px 20px rgba(232, 90, 50, 0.3);
+            transition: all 0.1s ease;
+        }
+        .game-btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 #B53D1B, 0 4px 10px rgba(232, 90, 50, 0.3);
+        }
+        .game-btn:disabled {
+            background: #CBD5E1;
+            box-shadow: 0 4px 0 #94A3B8;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        /* 碎花布紋理背景 (CSS 模擬白底紅藍碎花) */
+        .floral-fabric {
+            background-color: #FAF8F5;
+            background-image: 
+                radial-gradient(circle at 20% 25%, #C83E4D 4px, transparent 5px),
+                radial-gradient(circle at 20% 25%, #F4A261 2px, transparent 3px),
+                radial-gradient(circle at 75% 30%, #6D8A96 5px, transparent 6px),
+                radial-gradient(circle at 45% 70%, #E5989B 4px, transparent 5px),
+                radial-gradient(circle at 80% 80%, #C83E4D 3px, transparent 4px),
+                radial-gradient(circle at 30% 85%, #4A6B5D 3px, transparent 4px);
+            background-size: 48px 48px;
+        }
+
+        /* 豹紋內裡紋理 */
+        .leopard-fabric {
+            background-color: #E8CFC1;
+            background-image: 
+                radial-gradient(ellipse at 30% 30%, #4A3B32 5px, transparent 6px),
+                radial-gradient(ellipse at 70% 60%, #4A3B32 6px, transparent 7px),
+                radial-gradient(ellipse at 20% 80%, #6E5649 4px, transparent 5px);
+            background-size: 32px 32px;
+        }
+
+        /* 呼吸提示動畫 */
+        @keyframes pulse-ring {
+            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(255, 123, 84, 0.7); }
+            70% { transform: scale(1); box-shadow: 0 0 0 12px rgba(255, 123, 84, 0); }
+            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(255, 123, 84, 0); }
+        }
+        .hint-pulse {
+            animation: pulse-ring 1.8s infinite;
+        }
+
+        /* 浮動動畫 */
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-6px); }
+        }
+        .float-anim {
+            animation: float 2.5s ease-in-out infinite;
+        }
+
+        /* 縫紉機針頭上下震動 */
+        @keyframes needle-pump {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(6px); }
+        }
+        .sewing-active {
+            animation: needle-pump 0.15s infinite;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-between p-3 sm:p-6 text-amber-950">
+
+    <!-- 頂部標題與進度列 -->
+    <header class="w-full max-w-2xl flex flex-col items-center gap-2 mb-2">
+        <div class="w-full flex items-center justify-between px-2">
+            <div class="flex items-center gap-2">
+                <span class="text-2xl">☂️</span>
+                <h1 class="text-lg sm:text-2xl font-black tracking-wide text-amber-900">雨傘手作・星級再造</h1>
+            </div>
+            <button id="soundToggleBtn" class="bg-amber-100 hover:bg-amber-200 border-2 border-amber-300 rounded-full px-3 py-1 text-sm font-bold text-amber-800 flex items-center gap-1 transition">
+                <span id="soundIcon">🔊</span> <span class="hidden sm:inline">音效開</span>
+            </button>
+        </div>
+
+        <!-- 8 步驟進度條 -->
+        <div class="w-full bg-amber-100/80 p-2 rounded-2xl border-2 border-amber-200 flex items-center justify-between gap-1" id="progressBar">
+            <!-- JS 動態生成 1~8 步驟圓點 -->
+        </div>
+    </header>
+
+    <!-- 主遊戲卡片區 -->
+    <main class="w-full max-w-2xl flex-1 flex flex-col justify-center my-1">
+        <div class="story-card w-full flex flex-col gap-3">
+            
+            <!-- 卡片頂部：步驟說明與右上角數字徽章 -->
+            <div class="flex items-center justify-between gap-3 px-1">
+                <div class="flex-1">
+                    <span id="stepSubtitle" class="inline-block bg-amber-600 text-white text-xs font-bold px-2.5 py-0.5 rounded-full mb-1">步驟 1 / 8</span>
+                    <h2 id="stepTitle" class="text-xl sm:text-2xl font-black text-amber-950">第一步驟：拆遮</h2>
+                    <p id="stepDesc" class="text-sm sm:text-base font-medium text-amber-800">拆開遮骨及遮布，把碎花傘布取下來！</p>
+                </div>
+                <div class="step-badge w-14 h-14 sm:w-16 sm:h-16 rounded-full flex items-center justify-center shrink-0">
+                    <span id="stepNumberBadge" class="text-3xl sm:text-4xl font-black">1</span>
+                </div>
+            </div>
+
+            <!-- 互動畫布區域 (模擬圖卡中的插畫框) -->
+            <div class="story-canvas-box w-full h-[360px] sm:h-[410px] flex flex-col items-center justify-between relative" id="gameStage">
+                
+                <!-- 角色頭像與對話氣泡 (小男孩陪伴互動) -->
+                <div class="w-full flex items-start justify-between p-3 z-20 pointer-events-none">
+                    <div class="flex items-center gap-2 bg-white/95 backdrop-blur-sm px-3 py-2 rounded-2xl border-2 border-amber-300 shadow-sm max-w-[85%]">
+                        <!-- 小男孩 SVG 頭像 -->
+                        <div class="w-10 h-10 rounded-full bg-red-500 border-2 border-amber-900 flex items-center justify-center shrink-0 overflow-hidden relative">
+                            <svg viewBox="0 0 60 60" class="w-full h-full">
+                                <!-- 頭髮 -->
+                                <path d="M12 26 C12 10, 48 10, 48 26 C48 20, 42 16, 30 16 C18 16, 12 20, 12 26 Z" fill="#4A2E1B"/>
+                                <path d="M10 28 Q15 12 30 12 Q45 12 50 28 L46 24 L40 19 L30 22 L20 19 L14 24 Z" fill="#4A2E1B"/>
+                                <!-- 臉 -->
+                                <circle cx="30" cy="31" r="15" fill="#FCD5B5"/>
+                                <!-- 眼睛 -->
+                                <circle cx="24" cy="30" r="2.2" fill="#3B2314"/>
+                                <circle cx="36" cy="30" r="2.2" fill="#3B2314"/>
+                                <!-- 腮紅 -->
+                                <ellipse cx="20" cy="34" rx="2.5" ry="1.5" fill="#F4978E" opacity="0.7"/>
+                                <ellipse cx="40" cy="34" rx="2.5" ry="1.5" fill="#F4978E" opacity="0.7"/>
+                                <!-- 微笑 -->
+                                <path id="boyMouth" d="M26 36 Q30 40 34 36" stroke="#3B2314" stroke-width="2" fill="none" stroke-linecap="round"/>
+                                <!-- 紅衣服領口 -->
+                                <path d="M15 55 Q30 44 45 55 Z" fill="#EF4444"/>
+                            </svg>
+                        </div>
+                        <p id="boySpeech" class="text-xs sm:text-sm font-bold text-amber-900 leading-snug">
+                            點擊雨傘上的扣點，幫我把傘布跟傘骨分開吧！
+                        </p>
+                    </div>
+                </div>
+
+                <!-- 動態互動舞台區 (由 JS 根據步驟渲染) -->
+                <div id="interactiveLayer" class="absolute inset-0 w-full h-full flex items-center justify-center z-10">
+                    <!-- 各關卡元素注入處 -->
+                </div>
+
+                <!-- 底部桌面背景裝飾 -->
+                <div class="w-full h-24 bg-[#E6C296] border-t-4 border-[#C99E67] z-0 mt-auto flex items-center justify-center">
+                    <!-- 進度指示條 (關卡內部小進度) -->
+                    <div class="w-3/4 max-w-xs bg-amber-950/20 h-3 rounded-full overflow-hidden p-0.5">
+                        <div id="taskProgressFill" class="bg-emerald-500 h-full rounded-full transition-all duration-300" style="width: 0%"></div>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- 底部操作按鈕列 -->
+            <div class="flex items-center justify-between gap-3 pt-1">
+                <button id="prevStepBtn" class="px-4 py-3 rounded-2xl bg-amber-200 hover:bg-amber-300 text-amber-900 font-bold text-sm sm:text-base transition disabled:opacity-40">
+                    ⬅️ 上一步
+                </button>
+                
+                <div id="actionHintPill" class="text-xs sm:text-sm font-bold text-amber-800 bg-amber-100 px-3 py-1.5 rounded-xl border border-amber-300 text-center">
+                    完成互動即可解鎖下一步！
+                </div>
+
+                <button id="nextStepBtn" class="game-btn px-5 py-3 rounded-2xl text-white font-black text-sm sm:text-base tracking-wide" disabled>
+                    下一步 ➡️
+                </button>
+            </div>
+        </div>
+    </main>
+
+    <!-- 通關慶祝彈窗 (自訂 Message Box，絕不使用 alert) -->
+    <div id="victoryModal" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="story-card max-w-md w-full text-center flex flex-col items-center gap-4 animate-bounce-once">
+            <div class="step-badge px-4 py-1 rounded-full text-sm font-black">🎉 大功告成！</div>
+            <h3 class="text-2xl sm:text-3xl font-black text-amber-950">專屬碎花電腦袋完成！</h3>
+            
+            <!-- 成品展示插畫 -->
+            <div class="w-56 h-56 story-canvas-box flex items-center justify-center p-4 relative">
+                <svg viewBox="0 0 200 200" class="w-full h-full float-anim">
+                    <!-- 提把 -->
+                    <path d="M65 55 C65 25, 135 25, 135 55" stroke="#B69B74" stroke-width="12" fill="none" stroke-linecap="round"/>
+                    <!-- 袋身主體 -->
+                    <rect x="35" y="50" width="130" height="125" rx="14" fill="#FAF8F5" stroke="#D4C5B2" stroke-width="4"/>
+                    <!-- 碎花裝飾 -->
+                    <circle cx="65" cy="85" r="7" fill="#C83E4D"/>
+                    <circle cx="65" cy="85" r="2.5" fill="#F4A261"/>
+                    <path d="M65 92 Q75 105 90 100" stroke="#4A6B5D" stroke-width="2.5" fill="none"/>
+                    <circle cx="130" cy="80" r="8" fill="#6D8A96"/>
+                    <circle cx="130" cy="80" r="2.5" fill="#F4A261"/>
+                    <circle cx="115" cy="130" r="9" fill="#C83E4D"/>
+                    <circle cx="115" cy="130" r="3" fill="#F4A261"/>
+                    <circle cx="70" cy="135" r="6" fill="#E5989B"/>
+                    <path d="M100 110 Q120 115 140 105" stroke="#4A6B5D" stroke-width="2.5" fill="none"/>
+                    <!-- 豹紋翻開内袋角 -->
+                    <path d="M37 52 L135 52 L37 95 Z" fill="#E8CFC1" stroke="#EAE0D5" stroke-width="3"/>
+                    <circle cx="58" cy="65" r="4" fill="#4A3B32"/>
+                    <circle cx="78" cy="62" r="3.5" fill="#4A3B32"/>
+                    <circle cx="52" cy="78" r="3" fill="#4A3B32"/>
+                    <!-- 綠色品牌小布標 -->
+                    <rect x="48" y="152" width="38" height="12" rx="2" fill="#4ECDC4"/>
+                    <text x="67" y="160" font-size="6" fill="white" text-anchor="middle" font-weight="bold">UPCYCLE</text>
+                </svg>
+            </div>
+
+            <p class="text-sm sm:text-base text-amber-900 font-medium px-2">
+                太厲害了！你成功體驗了 8 個升級再造步驟，把舊雨傘變成了既環保又時尚的碎花電腦袋！
+            </p>
+
+            <button id="restartGameBtn" class="game-btn w-full py-3.5 rounded-2xl text-white font-black text-lg">
+                🔄 再玩一次體驗之旅
+            </button>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * 遊戲資料定義：對應圖片中的 1 至 8 步驟
+         */
+        const STEPS_DATA = [
+            {
+                step: 1,
+                title: "第一步驟：拆雨傘",
+                desc: "拆開雨傘骨及雨傘布，取下三角形的碎花雨傘布裁片。",
+                speech: "點擊雨傘上的 4 個紅色固定點，拆下三角形的碎花雨傘布吧！",
+                hint: "點擊畫面中閃爍的 4 個拆線點"
+            },
+            {
+                step: 2,
+                title: "第二步驟：洗雨傘布",
+                desc: "將拆下來的雨傘布放進水盆徹底洗乾淨。",
+                speech: "在裝滿泡泡的水盆裡「來回搓洗」雨傘布，把灰塵洗掉！",
+                hint: "在雨傘布上快速滑動或連續點擊搓出泡泡"
+            },
+            {
+                step: 3,
+                title: "第三步驟：燙直",
+                desc: "用熨斗左右來回燙平洗淨晾乾的雨傘布。",
+                speech: "按住熨斗並「左右來回滑動」，把皺巴巴的雨傘布燙直！",
+                hint: "手指或滑鼠在布面上左右來回滑動熨斗"
+            },
+            {
+                step: 4,
+                title: "第四步驟：畫樣版與沿虛線裁布",
+                desc: "沿著起點到終點的虛線路徑，用手指滑動裁剪出袋身。",
+                speech: "跟著箭頭指示，用手指「沿著虛線滑動」剪刀把布剪下來！",
+                hint: "從起點沿著虛線滑動至終點完成裁剪"
+            },
+            {
+                step: 5,
+                title: "第五步驟：配對相同形狀的織布",
+                desc: "從多塊不同形狀的裁片中，找出一對相同形狀的電腦袋表布與裏布！",
+                speech: "眼力大考驗！請點擊找出「一對相同形狀（正方形）」的表布與裏布吧！",
+                hint: "點擊兩片形狀與尺寸相同的布料進行配對"
+            },
+            {
+                step: 6,
+                title: "第六步驟：配對相同長度的雙提把",
+                desc: "比較不同長短的織帶，找出一對相同長度的雙提把！",
+                speech: "電腦袋需要兩條一樣長的提把！請從下面找出「長度完全相同」的一對提把！",
+                hint: "點擊兩條長度一致的提把完成配對"
+            },
+            {
+                step: 7,
+                title: "第七步驟：左右滑動燙上襯布",
+                desc: "用熨斗左右來回滑動，將襯布緊密燙合在織布上。",
+                speech: "按住熨斗「左右來回滑動」，把襯布平整地燙在碎花布上！",
+                hint: "左右來回滑動熨斗將襯布燙合"
+            },
+            {
+                step: 8,
+                title: "第八步驟：腳踩車縫機與翻面完成",
+                desc: "踩動車縫機踏板將袋身與提把縫合，翻面完成電腦袋！",
+                speech: "點擊或按住「我的腳與踏板」踩動縫紉機，把電腦袋車縫完成！",
+                hint: "點擊圖片中小男孩的腳／踏板進行車縫"
+            }
+        ];
+
+        // 狀態管理
+        let currentStepIndex = 0;
+        let completedSteps = new Array(8).fill(false);
+        let soundEnabled = true;
+        let synth = null;
+
+        // DOM 元素參照
+        const progressBar = document.getElementById('progressBar');
+        const stepSubtitle = document.getElementById('stepSubtitle');
+        const stepTitle = document.getElementById('stepTitle');
+        const stepDesc = document.getElementById('stepDesc');
+        const stepNumberBadge = document.getElementById('stepNumberBadge');
+        const boySpeech = document.getElementById('boySpeech');
+        const interactiveLayer = document.getElementById('interactiveLayer');
+        const taskProgressFill = document.getElementById('taskProgressFill');
+        const prevStepBtn = document.getElementById('prevStepBtn');
+        const nextStepBtn = document.getElementById('nextStepBtn');
+        const actionHintPill = document.getElementById('actionHintPill');
+        const soundToggleBtn = document.getElementById('soundToggleBtn');
+        const soundIcon = document.getElementById('soundIcon');
+        const victoryModal = document.getElementById('victoryModal');
+        const restartGameBtn = document.getElementById('restartGameBtn');
+
+        /**
+         * 初始化 Tone.js 音效合成器 (無需外部音檔)
+         */
+        function initAudio() {
+            if (!synth) {
+                synth = new Tone.PolySynth(Tone.Synth, {
+                    oscillator: { type: "triangle" },
+                    envelope: { attack: 0.02, decay: 0.1, sustain: 0.1, release: 0.3 }
+                }).toDestination();
+                synth.volume.value = -8;
+            }
+        }
+
+        function playSound(type) {
+            if (!soundEnabled) return;
+            try {
+                if (Tone.context.state !== 'running') Tone.start();
+                initAudio();
+                const now = Tone.now();
+                if (type === 'pop') {
+                    synth.triggerAttackRelease("C5", "16n", now);
+                } else if (type === 'action') {
+                    synth.triggerAttackRelease(["E5", "G5"], "16n", now);
+                } else if (type === 'stepComplete') {
+                    synth.triggerAttackRelease(["C5", "E5", "G5", "C6"], "8n", now);
+                } else if (type === 'victory') {
+                    synth.triggerAttackRelease("C5", "8n", now);
+                    synth.triggerAttackRelease("E5", "8n", now + 0.12);
+                    synth.triggerAttackRelease("G5", "8n", now + 0.24);
+                    synth.triggerAttackRelease(["C6", "E6"], "2n", now + 0.36);
+                }
+            } catch (e) {
+                // 忽略自動播放限制錯誤
+            }
+        }
+
+        soundToggleBtn.addEventListener('click', () => {
+            soundEnabled = !soundEnabled;
+            soundIcon.textContent = soundEnabled ? '🔊' : '🔇';
+            soundToggleBtn.querySelector('span:last-child').textContent = soundEnabled ? '音效開' : '音效關';
+        });
+
+        /**
+         * 渲染頂部 1~8 進度指示條
+         */
+        function renderProgressBar() {
+            progressBar.innerHTML = '';
+            STEPS_DATA.forEach((item, idx) => {
+                const btn = document.createElement('button');
+                const isCurrent = idx === currentStepIndex;
+                const isDone = completedSteps[idx];
+                
+                btn.className = `flex-1 h-8 sm:h-9 rounded-xl font-black text-xs sm:text-sm transition-all flex items-center justify-center ${
+                    isCurrent 
+                        ? 'bg-amber-600 text-white scale-105 shadow-md ring-2 ring-amber-300' 
+                        : isDone 
+                            ? 'bg-emerald-500 text-white' 
+                            : 'bg-white/80 text-amber-800 hover:bg-white'
+                }`;
+                btn.textContent = isDone && !isCurrent ? '✓' : item.step;
+                btn.title = item.title;
+                btn.onclick = () => {
+                    if (idx <= currentStepIndex || completedSteps[idx - 1]) {
+                        loadStep(idx);
+                    }
+                };
+                progressBar.appendChild(btn);
+            });
+        }
+
+        function setTaskProgress(percent) {
+            taskProgressFill.style.width = `${Math.min(100, Math.max(0, percent))}%`;
+        }
+
+        function completeCurrentStep() {
+            if (!completedSteps[currentStepIndex]) {
+                completedSteps[currentStepIndex] = true;
+                playSound('stepComplete');
+                renderProgressBar();
+            }
+            setTaskProgress(100);
+            nextStepBtn.disabled = false;
+            nextStepBtn.classList.add('hint-pulse');
+            boySpeech.textContent = "太棒了！這一步完成囉，點擊「下一步」繼續吧！";
+            actionHintPill.textContent = "✅ 已完成！請按右下角「下一步」";
+            actionHintPill.className = "text-xs sm:text-sm font-bold text-emerald-800 bg-emerald-100 px-3 py-1.5 rounded-xl border border-emerald-400 text-center";
+
+            if (currentStepIndex === 7) {
+                nextStepBtn.textContent = "🎉 完成作品！";
+            }
+        }
+
+        function loadStep(index) {
+            currentStepIndex = index;
+            const data = STEPS_DATA[index];
+
+            stepSubtitle.textContent = `步驟 ${data.step} / 8`;
+            stepTitle.textContent = data.title;
+            stepDesc.textContent = data.desc;
+            stepNumberBadge.textContent = data.step;
+            boySpeech.textContent = data.speech;
+            actionHintPill.textContent = data.hint;
+            actionHintPill.className = "text-xs sm:text-sm font-bold text-amber-800 bg-amber-100 px-3 py-1.5 rounded-xl border border-amber-300 text-center";
+
+            prevStepBtn.disabled = index === 0;
+            nextStepBtn.disabled = !completedSteps[index];
+            nextStepBtn.classList.remove('hint-pulse');
+            nextStepBtn.textContent = index === 7 ? "🎉 完成作品！" : "下一步 ➡️";
+
+            setTaskProgress(completedSteps[index] ? 100 : 0);
+            renderProgressBar();
+            renderStepInteractiveStage(index);
+        }
+
+        /**
+         * 共用：建立左右滑動熨燙互動元件 (用於步驟 3 與 步驟 7)
+         */
+        function createHorizontalIroningStage({ isStep7, onComplete }) {
+            let ironProgress = 0;
+            let lastX = null;
+
+            const container = document.createElement('div');
+            container.className = "relative w-full max-w-sm h-64 flex flex-col items-center justify-center mt-8 px-4";
+
+            container.innerHTML = `
+                <div id="ironZone" class="w-full h-44 bg-amber-100/90 rounded-3xl border-4 border-amber-600 flex items-center justify-center relative shadow-inner touch-none cursor-ew-resize overflow-hidden">
+                    <!-- 底層碎花三角形/矩形布料 -->
+                    <div class="w-56 h-32 floral-fabric rounded-2xl border-2 border-amber-900/30 relative overflow-hidden flex items-center justify-center shadow">
+                        ${isStep7 ? `
+                            <!-- 步驟7：白色襯布覆蓋層 -->
+                            <div id="interfacingLayer" class="w-48 h-24 bg-white/85 border-2 border-dashed border-sky-400 rounded-xl flex items-center justify-center transition-all duration-300">
+                                <span class="text-xs font-black text-sky-800">白色襯布（左右滑動燙合）</span>
+                            </div>
+                        ` : `
+                            <!-- 步驟3：皺摺線 SVG -->
+                            <svg id="wrinkleLines" viewBox="0 0 180 90" class="w-full h-full transition-opacity duration-200">
+                                <path d="M20 20 Q40 35 30 60 M60 15 Q80 45 65 75 M110 20 Q95 50 120 75 M145 25 Q160 45 140 70" stroke="#64748B" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+                            </svg>
+                        `}
+                    </div>
+
+                    <!-- 左右滑動方向指示 -->
+                    <div id="swipeGuide" class="absolute bottom-2 flex items-center gap-2 bg-white/90 px-3 py-0.5 rounded-full text-xs font-black text-amber-800 shadow-sm pointer-events-none">
+                        <span>⬅️ 左右來回滑動熨斗 ➡️</span>
+                    </div>
+
+                    <!-- 可左右跟隨滑動的熨斗 -->
+                    <div id="slidingIron" class="absolute top-6 left-1/2 -translate-x-1/2 pointer-events-none transition-transform duration-75 drop-shadow-xl">
+                        <svg width="84" height="60" viewBox="0 0 84 60">
+                            <!-- 熨斗把手 -->
+                            <path d="M22 22 L28 8 L64 8 L70 22" stroke="#0284C7" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+                            <!-- 熨斗主體 -->
+                            <path d="M8 38 C14 20, 35 18, 74 22 L76 42 L8 42 Z" fill="#38BDF8" stroke="#0369A1" stroke-width="2.5"/>
+                            <!-- 金屬底板 -->
+                            <rect x="6" y="42" width="72" height="7" rx="3" fill="#CBD5E1" stroke="#475569" stroke-width="2"/>
+                            <!-- 蒸氣 -->
+                            <circle cx="14" cy="54" r="3" fill="#FFFFFF" opacity="0.8"/>
+                            <circle cx="26" cy="56" r="2.5" fill="#FFFFFF" opacity="0.8"/>
+                        </svg>
+                    </div>
+                </div>
+            `;
+
+            interactiveLayer.appendChild(container);
+
+            const ironZone = document.getElementById('ironZone');
+            const slidingIron = document.getElementById('slidingIron');
+            const wrinkles = document.getElementById('wrinkleLines');
+            const interfacingLayer = document.getElementById('interfacingLayer');
+            const swipeGuide = document.getElementById('swipeGuide');
+
+            function handleSlide(clientX) {
+                const rect = ironZone.getBoundingClientRect();
+                const relX = Math.max(30, Math.min(rect.width - 30, clientX - rect.left));
+                slidingIron.style.left = `${relX}px`;
+
+                if (lastX !== null && ironProgress < 100) {
+                    const deltaX = Math.abs(clientX - lastX);
+                    if (deltaX > 4) {
+                        ironProgress += deltaX * 0.22;
+                        setTaskProgress(ironProgress);
+
+                        if (wrinkles) {
+                            wrinkles.style.opacity = Math.max(0, 1 - ironProgress / 100);
+                        }
+                        if (interfacingLayer) {
+                            interfacingLayer.style.opacity = Math.max(0.25, 1 - (ironProgress / 100) * 0.75);
+                            if (ironProgress >= 100) {
+                                interfacingLayer.classList.remove('border-dashed', 'border-sky-400');
+                                interfacingLayer.classList.add('border-solid', 'border-emerald-500');
+                                interfacingLayer.innerHTML = `<span class="text-xs font-black text-emerald-800 bg-white/90 px-2 py-0.5 rounded">✅ 襯布已緊密燙合</span>`;
+                            }
+                        }
+
+                        if (Math.floor(ironProgress) % 25 === 0) {
+                            playSound('action');
+                        }
+
+                        if (ironProgress >= 100) {
+                            swipeGuide.innerHTML = "<span>✨ 熨燙完成！</span>";
+                            onComplete();
+                        }
+                    }
+                }
+                lastX = clientX;
+            }
+
+            ironZone.addEventListener('mousemove', (e) => {
+                handleSlide(e.clientX);
+            });
+            ironZone.addEventListener('touchmove', (e) => {
+                e.preventDefault();
+                handleSlide(e.touches[0].clientX);
+            }, { passive: false });
+            ironZone.addEventListener('touchstart', (e) => {
+                lastX = e.touches[0].clientX;
+            }, { passive: true });
+        }
+
+        /**
+         * 渲染各步驟專屬互動遊戲內容
+         */
+        function renderStepInteractiveStage(index) {
+            interactiveLayer.innerHTML = '';
+
+            // ---------------------------------------------------------
+            // 步驟 1：拆雨傘（未開始前傘布覆蓋在傘架上，拆完 4 點才分離出三角形傘布）
+            // ---------------------------------------------------------
+            if (index === 0) {
+                let detachedCount = 0;
+                const container = document.createElement('div');
+                container.className = "relative w-full max-w-sm h-64 flex flex-col items-center justify-center mt-8 px-4";
+
+                container.innerHTML = `
+                    <div class="relative w-72 h-48 flex items-center justify-center">
+                        <!-- 金屬傘骨（初始在傘布下方，傘布拆下後顯露出來） -->
+                        <svg id="umbrellaFrame" viewBox="0 0 160 175" class="w-40 h-44 transition-transform duration-500">
+                            <path d="M80 15 L80 155 C80 168, 62 168, 62 156" stroke="#334155" stroke-width="5.5" fill="none" stroke-linecap="round"/>
+                            <line x1="80" y1="22" x2="18" y2="105" stroke="#64748B" stroke-width="3.5"/>
+                            <line x1="80" y1="22" x2="48" y2="112" stroke="#64748B" stroke-width="3.5"/>
+                            <line x1="80" y1="22" x2="112" y2="112" stroke="#64748B" stroke-width="3.5"/>
+                            <line x1="80" y1="22" x2="142" y2="105" stroke="#64748B" stroke-width="3.5"/>
+                        </svg>
+
+                        <!-- 初始蓋在傘架上的三角形碎花傘布 -->
+                        <div id="triangleCanopy" class="absolute top-2 left-1/2 -translate-x-1/2 w-44 h-36 transition-all duration-500">
+                            <svg viewBox="0 0 160 130" class="w-full h-full drop-shadow-md">
+                                <defs>
+                                    <pattern id="patFloral1" width="28" height="28" patternUnits="userSpaceOnUse">
+                                        <rect width="28" height="28" fill="#FAF8F5"/>
+                                        <circle cx="8" cy="9" r="3.5" fill="#C83E4D"/>
+                                        <circle cx="20" cy="18" r="3.8" fill="#6D8A96"/>
+                                        <circle cx="15" cy="7" r="2.2" fill="#E5989B"/>
+                                    </pattern>
+                                </defs>
+                                <!-- 三角形傘布片覆蓋傘架 -->
+                                <path d="M80 8 L10 112 Q45 100 80 112 Q115 100 150 112 Z" fill="url(#patFloral1)" stroke="#92400E" stroke-width="3" stroke-linejoin="round"/>
+                            </svg>
+                            <span id="canopyLabel" class="hidden absolute bottom-3 left-1/2 -translate-x-1/2 bg-white/95 px-2.5 py-0.5 rounded-full text-[11px] font-black text-amber-900 whitespace-nowrap shadow">
+                                ✨ 三角形碎花傘布
+                            </span>
+                        </div>
+
+                        <!-- 4 個拆線固定點按鈕（貼在傘布與傘骨接點上） -->
+                        <button data-pin="0" class="pin-btn absolute top-2 left-1/2 -translate-x-1/2 w-8 h-8 rounded-full bg-red-500 border-2 border-white text-white font-black text-xs shadow-lg hint-pulse cursor-pointer">✂️</button>
+                        <button data-pin="1" class="pin-btn absolute top-14 left-1/2 -translate-x-1/2 w-8 h-8 rounded-full bg-red-500 border-2 border-white text-white font-black text-xs shadow-lg hint-pulse cursor-pointer">✂️</button>
+                        <button data-pin="2" class="pin-btn absolute top-24 left-16 w-8 h-8 rounded-full bg-red-500 border-2 border-white text-white font-black text-xs shadow-lg hint-pulse cursor-pointer">✂️</button>
+                        <button data-pin="3" class="pin-btn absolute top-24 right-16 w-8 h-8 rounded-full bg-red-500 border-2 border-white text-white font-black text-xs shadow-lg hint-pulse cursor-pointer">✂️</button>
+                    </div>
+                `;
+                interactiveLayer.appendChild(container);
+
+                const pinBtns = container.querySelectorAll('.pin-btn');
+                const umbrellaFrame = document.getElementById('umbrellaFrame');
+                const triangleCanopy = document.getElementById('triangleCanopy');
+                const canopyLabel = document.getElementById('canopyLabel');
+
+                pinBtns.forEach(btn => {
+                    btn.onclick = () => {
+                        if (btn.disabled) return;
+                        btn.disabled = true;
+                        btn.classList.remove('bg-red-500', 'hint-pulse');
+                        btn.classList.add('bg-emerald-500');
+                        btn.textContent = '✓';
+                        detachedCount++;
+                        playSound('pop');
+                        setTaskProgress((detachedCount / 4) * 100);
+
+                        if (detachedCount === 4) {
+                            // 拆下後：傘骨向左移，三角形碎花傘布向右分離
+                            umbrellaFrame.style.transform = 'translateX(-58px)';
+                            triangleCanopy.style.transform = 'translate(35px, 16px) rotate(6deg)';
+                            canopyLabel.classList.remove('hidden');
+                            completeCurrentStep();
+                        }
+                    };
+                });
+            }
+
+            // ---------------------------------------------------------
+            // 步驟 2：洗雨傘布（支援滑鼠快速滑動、觸控滑動與點擊搓洗）
+            // ---------------------------------------------------------
+            else if (index === 1) {
+                let washProgress = 0;
+                let lastPos = null;
+                const container = document.createElement('div');
+                container.className = "relative w-full max-w-sm h-64 flex flex-col items-center justify-center mt-8 px-4";
+
+                container.innerHTML = `
+                    <div id="washBasin" class="relative w-64 h-44 bg-sky-200 rounded-[40px] border-4 border-sky-500 flex items-center justify-center shadow-inner cursor-grab active:cursor-grabbing touch-none overflow-hidden">
+                        <!-- 浸泡在水中的碎花傘布 -->
+                        <div class="w-44 h-32 floral-fabric rounded-2xl border-2 border-sky-400/60 relative flex items-center justify-center pointer-events-none">
+                            <div id="dirtOverlay" class="absolute inset-0 bg-amber-900/35 rounded-2xl transition-opacity duration-200"></div>
+                            <span class="relative z-10 bg-white/90 px-2.5 py-1 rounded-full text-xs font-black text-sky-900">🫧 來回滑動搓洗傘布</span>
+                        </div>
+                        <div id="bubbleContainer" class="absolute inset-0 pointer-events-none"></div>
+                    </div>
+                `;
+                interactiveLayer.appendChild(container);
+
+                const washBasin = document.getElementById('washBasin');
+                const dirtOverlay = document.getElementById('dirtOverlay');
+                const bubbleContainer = document.getElementById('bubbleContainer');
+
+                function scrubFabric(x, y, amount = 4) {
+                    if (washProgress >= 100) return;
+                    washProgress = Math.min(100, washProgress + amount);
+                    setTaskProgress(washProgress);
+                    dirtOverlay.style.opacity = Math.max(0, 0.35 * (1 - washProgress / 100));
+
+                    // 產生泡泡
+                    const bubble = document.createElement('div');
+                    bubble.className = "absolute w-5 h-5 rounded-full bg-white/85 border border-sky-300 animate-ping pointer-events-none";
+                    bubble.style.left = `${x - 10}px`;
+                    bubble.style.top = `${y - 10}px`;
+                    bubbleContainer.appendChild(bubble);
+                    setTimeout(() => bubble.remove(), 450);
+
+                    if (Math.floor(washProgress) % 20 === 0) playSound('pop');
+                    if (washProgress >= 100) {
+                        completeCurrentStep();
+                    }
+                }
+
+                // 滑鼠在盆內移動即可搓洗（免按住也能快速滑動反應）
+                washBasin.addEventListener('mousemove', (e) => {
+                    const rect = washBasin.getBoundingClientRect();
+                    const x = e.clientX - rect.left;
+                    const y = e.clientY - rect.top;
+                    if (lastPos) {
+                        const dist = Math.hypot(x - lastPos.x, y - lastPos.y);
+                        if (dist > 8) {
+                            scrubFabric(x, y, dist * 0.14);
+                            lastPos = { x, y };
+                        }
+                    } else {
+                        lastPos = { x, y };
+                    }
+                });
+
+                washBasin.addEventListener('mouseleave', () => {
+                    lastPos = null;
+                });
+
+                washBasin.addEventListener('click', (e) => {
+                    const rect = washBasin.getBoundingClientRect();
+                    scrubFabric(e.clientX - rect.left, e.clientY - rect.top, 10);
+                });
+
+                washBasin.addEventListener('touchmove', (e) => {
+                    e.preventDefault();
+                    const rect = washBasin.getBoundingClientRect();
+                    const x = e.touches[0].clientX - rect.left;
+                    const y = e.touches[0].clientY - rect.top;
+                    if (lastPos) {
+                        const dist = Math.hypot(x - lastPos.x, y - lastPos.y);
+                        if (dist > 6) {
+                            scrubFabric(x, y, dist * 0.16);
+                            lastPos = { x, y };
+                        }
+                    } else {
+                        lastPos = { x, y };
+                    }
+                }, { passive: false });
+
+                washBasin.addEventListener('touchend', () => {
+                    lastPos = null;
+                });
+            }
+
+            // ---------------------------------------------------------
+            // 步驟 3：燙直（左右來回滑動熨斗）
+            // ---------------------------------------------------------
+            else if (index === 2) {
+                createHorizontalIroningStage({
+                    isStep7: false,
+                    onComplete: () => completeCurrentStep()
+                });
+            }
+
+            // ---------------------------------------------------------
+            // 步驟 4：畫樣版與沿「長方形」虛線路徑滑動裁布
+            // ---------------------------------------------------------
+            else if (index === 3) {
+                // 長方形四個頂點 (順時針：左上起點 -> 右上 -> 右下 -> 左下 -> 回到左上終點)
+                const waypoints = [
+                    { x: 45, y: 24 },   // 0: 起點 (左上)
+                    { x: 195, y: 24 },  // 1: 右上
+                    { x: 195, y: 118 }, // 2: 右下
+                    { x: 45, y: 118 },  // 3: 左下
+                    { x: 45, y: 24 }    // 4: 終點 (回到左上完成長方形)
+                ];
+                let currentEdge = 0; // 目前正在裁剪第幾條邊 (0~3)
+                let edgeRatio = 0;
+
+                const container = document.createElement('div');
+                container.className = "relative w-full max-w-sm h-64 flex flex-col items-center justify-center mt-8 px-4";
+
+                container.innerHTML = `
+                    <div id="cutArea" class="relative w-72 h-44 floral-fabric rounded-2xl border-3 border-amber-700 flex items-center justify-center shadow-md touch-none cursor-crosshair overflow-hidden">
+                        <!-- 長方形虛線路徑 (起點 -> 繞長方形一圈 -> 終點) -->
+                        <svg id="rectCutSvg" viewBox="0 0 240 150" class="w-full h-full">
+                            <!-- 長方形虛線外框 -->
+                            <rect x="45" y="24" width="150" height="94" fill="rgba(255,255,255,0.4)" stroke="#EF4444" stroke-width="3.5" stroke-dasharray="7 5"/>
+                            <!-- 已剪開的綠色實線路徑 -->
+                            <polyline id="cutSolidLine" points="45,24" fill="none" stroke="#10B981" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+                            
+                            <!-- 四角轉折提示點 -->
+                            <circle cx="195" cy="24" r="4.5" fill="#F59E0B"/>
+                            <circle cx="195" cy="118" r="4.5" fill="#F59E0B"/>
+                            <circle cx="45" cy="118" r="4.5" fill="#F59E0B"/>
+
+                            <!-- 起點與終點標記 (左上角) -->
+                            <circle cx="45" cy="24" r="7.5" fill="#EF4444" stroke="#FFFFFF" stroke-width="2"/>
+                            <text x="45" y="13" font-size="9.5" font-weight="bold" fill="#B91C1C" text-anchor="middle">起點 / 終點</text>
+                        </svg>
+
+                        <!-- 跟隨長方形邊線滑動的剪刀 -->
+                        <div id="movingScissors" class="absolute text-2xl pointer-events-none -translate-x-1/2 -translate-y-1/2 drop-shadow" style="left: 18.75%; top: 16%;">✂️</div>
+                        <div id="cutGuideText" class="absolute bottom-2 bg-white/95 px-2.5 py-0.5 rounded-full text-[11px] font-black text-amber-900 pointer-events-none shadow-sm">
+                            ✂️ 沿長方形虛線滑動一圈裁剪（1/4 邊）
+                        </div>
+                    </div>
+                `;
+                interactiveLayer.appendChild(container);
+
+                const cutArea = document.getElementById('cutArea');
+                const cutSolidLine = document.getElementById('cutSolidLine');
+                const movingScissors = document.getElementById('movingScissors');
+                const cutGuideText = document.getElementById('cutGuideText');
+
+                function updateCutVisuals(currX, currY) {
+                    const completedPts = waypoints.slice(0, currentEdge + 1).map(p => `${p.x},${p.y}`);
+                    completedPts.push(`${currX.toFixed(1)},${currY.toFixed(1)}`);
+                    cutSolidLine.setAttribute('points', completedPts.join(' '));
+
+                    movingScissors.style.left = `${(currX / 240) * 100}%`;
+                    movingScissors.style.top = `${(currY / 150) * 100}%`;
+
+                    const totalPct = ((currentEdge + edgeRatio) / 4) * 100;
+                    setTaskProgress(totalPct);
+                }
+
+                function handleRectSlide(clientX, clientY) {
+                    if (currentEdge >= 4) return;
+                    const rect = cutArea.getBoundingClientRect();
+                    const svgX = ((clientX - rect.left) / rect.width) * 240;
+                    const svgY = ((clientY - rect.top) / rect.height) * 150;
+
+                    const pStart = waypoints[currentEdge];
+                    const pEnd = waypoints[currentEdge + 1];
+
+                    // 計算滑鼠/手指在當前邊線上的投影進度
+                    const dx = pEnd.x - pStart.x;
+                    const dy = pEnd.y - pStart.y;
+                    const lenSq = dx * dx + dy * dy;
+                    let proj = ((svgX - pStart.x) * dx + (svgY - pStart.y) * dy) / lenSq;
+                    proj = Math.max(0, Math.min(1, proj));
+
+                    // 檢查指標是否靠近目前這條邊線 (容許誤差 32px)
+                    const closestX = pStart.x + proj * dx;
+                    const closestY = pStart.y + proj * dy;
+                    const distToEdge = Math.hypot(svgX - closestX, svgY - closestY);
+
+                    if (distToEdge < 34 && proj >= edgeRatio - 0.05) {
+                        edgeRatio = Math.max(edgeRatio, proj);
+                        updateCutVisuals(pStart.x + edgeRatio * dx, pStart.y + edgeRatio * dy);
+
+                        if (edgeRatio >= 0.92) {
+                            currentEdge++;
+                            edgeRatio = 0;
+                            playSound('action');
+                            if (currentEdge < 4) {
+                                cutGuideText.textContent = `✂️ 沿長方形虛線滑動一圈裁剪（${currentEdge + 1}/4 邊）`;
+                                updateCutVisuals(waypoints[currentEdge].x, waypoints[currentEdge].y);
+                            } else {
+                                updateCutVisuals(45, 24);
+                                cutGuideText.textContent = "✅ 長方形表布裁剪完成！";
+                                completeCurrentStep();
+                            }
+                        }
+                    }
+                }
+
+                cutArea.addEventListener('mousemove', (e) => {
+                    handleRectSlide(e.clientX, e.clientY);
+                });
+                cutArea.addEventListener('touchmove', (e) => {
+                    e.preventDefault();
+                    handleRectSlide(e.touches[0].clientX, e.touches[0].clientY);
+                }, { passive: false });
+            }
+
+            // ---------------------------------------------------------
+            // 步驟 5：配對相同形狀的織布 (4 選 2 形狀配對)
+            // ---------------------------------------------------------
+            else if (index === 4) {
+                let selectedCards = [];
+                let isMatched = false;
+
+                const shapesData = [
+                    {
+                        id: 'rect-floral',
+                        isTarget: true,
+                        label: '長方形碎花表布',
+                        svg: `
+                            <defs>
+                                <pattern id="patFloral5A" width="24" height="24" patternUnits="userSpaceOnUse">
+                                    <rect width="24" height="24" fill="#FAF8F5"/>
+                                    <circle cx="7" cy="8" r="3.2" fill="#C83E4D"/>
+                                    <circle cx="7" cy="8" r="1.2" fill="#F4A261"/>
+                                    <circle cx="17" cy="15" r="3.5" fill="#6D8A96"/>
+                                    <path d="M10 18 Q14 14 18 19" stroke="#4A6B5D" stroke-width="1.5" fill="none"/>
+                                </pattern>
+                            </defs>
+                            <rect x="14" y="14" width="72" height="52" rx="6" fill="url(#patFloral5A)" stroke="#92400E" stroke-width="2.5"/>
+                        `
+                    },
+                    {
+                        id: 'circle-leopard',
+                        isTarget: false,
+                        label: '圓形豹紋布',
+                        svg: `
+                            <defs>
+                                <pattern id="patLeopard5A" width="20" height="20" patternUnits="userSpaceOnUse">
+                                    <rect width="20" height="20" fill="#E8CFC1"/>
+                                    <ellipse cx="6" cy="7" rx="3.5" ry="2.8" fill="#4A3B32"/>
+                                    <ellipse cx="15" cy="14" rx="3.2" ry="2.5" fill="#6E5649"/>
+                                </pattern>
+                            </defs>
+                            <circle cx="50" cy="40" r="28" fill="url(#patLeopard5A)" stroke="#92400E" stroke-width="2.5"/>
+                        `
+                    },
+                    {
+                        id: 'triangle-floral',
+                        isTarget: false,
+                        label: '三角形碎花布',
+                        svg: `
+                            <defs>
+                                <pattern id="patFloral5B" width="24" height="24" patternUnits="userSpaceOnUse">
+                                    <rect width="24" height="24" fill="#FAF8F5"/>
+                                    <circle cx="7" cy="8" r="3.2" fill="#C83E4D"/>
+                                    <circle cx="7" cy="8" r="1.2" fill="#F4A261"/>
+                                    <circle cx="17" cy="15" r="3.5" fill="#6D8A96"/>
+                                    <path d="M10 18 Q14 14 18 19" stroke="#4A6B5D" stroke-width="1.5" fill="none"/>
+                                </pattern>
+                            </defs>
+                            <polygon points="50,10 12,68 88,68" fill="url(#patFloral5B)" stroke="#92400E" stroke-width="2.5" stroke-linejoin="round"/>
+                        `
+                    },
+                    {
+                        id: 'rect-leopard',
+                        isTarget: true,
+                        label: '長方形豹紋裏布',
+                        svg: `
+                            <defs>
+                                <pattern id="patLeopard5B" width="20" height="20" patternUnits="userSpaceOnUse">
+                                    <rect width="20" height="20" fill="#E8CFC1"/>
+                                    <ellipse cx="6" cy="7" rx="3.5" ry="2.8" fill="#4A3B32"/>
+                                    <ellipse cx="15" cy="14" rx="3.2" ry="2.5" fill="#6E5649"/>
+                                </pattern>
+                            </defs>
+                            <rect x="14" y="14" width="72" height="52" rx="6" fill="url(#patLeopard5B)" stroke="#92400E" stroke-width="2.5"/>
+                        `
+                    }
+                ];
+
+                const container = document.createElement('div');
+                container.className = "relative w-full max-w-md h-64 flex flex-col items-center justify-center mt-8 px-3";
+
+                container.innerHTML = `
+                    <div id="shapeGrid" class="grid grid-cols-2 gap-3 w-full max-w-xs">
+                        ${shapesData.map((item, idx) => `
+                            <button data-idx="${idx}" class="shape-choice-btn bg-white/95 hover:bg-amber-50 rounded-2xl border-3 border-amber-400 p-2 flex flex-col items-center justify-center shadow-sm transition-all cursor-pointer active:scale-95">
+                                <svg viewBox="0 0 100 80" class="w-24 h-16">
+                                    ${item.svg}
+                                </svg>
+                                <span class="text-xs font-black text-amber-900 mt-0.5">${item.label}</span>
+                            </button>
+                        `).join('')}
+                    </div>
+                `;
+                interactiveLayer.appendChild(container);
+
+                const buttons = container.querySelectorAll('.shape-choice-btn');
+                buttons.forEach(btn => {
+                    btn.onclick = () => {
+                        if (isMatched) return;
+                        const idx = parseInt(btn.dataset.idx);
+                        const item = shapesData[idx];
+
+                        // 取消已選取
+                        if (selectedCards.includes(idx)) {
+                            selectedCards = selectedCards.filter(i => i !== idx);
+                            btn.classList.remove('border-sky-500', 'bg-sky-50', 'ring-4', 'ring-sky-200');
+                            btn.classList.add('border-amber-400');
+                            setTaskProgress(selectedCards.length * 50);
+                            return;
+                        }
+
+                        if (selectedCards.length >= 2) return;
+
+                        selectedCards.push(idx);
+                        playSound('pop');
+                        btn.classList.remove('border-amber-400');
+                        btn.classList.add('border-sky-500', 'bg-sky-50', 'ring-4', 'ring-sky-200');
+                        setTaskProgress(selectedCards.length * 50);
+
+                        if (selectedCards.length === 2) {
+                            const first = shapesData[selectedCards[0]];
+                            const second = shapesData[selectedCards[1]];
+
+                            if (first.isTarget && second.isTarget) {
+                                isMatched = true;
+                                selectedCards.forEach(i => {
+                                    buttons[i].classList.remove('border-sky-500', 'bg-sky-50', 'ring-sky-200');
+                                    buttons[i].classList.add('border-emerald-500', 'bg-emerald-50', 'ring-4', 'ring-emerald-200');
+                                });
+                                completeCurrentStep();
+                            } else {
+                                boySpeech.textContent = "哎呀，這兩塊布的形狀不一樣喔！再找找看哪兩塊都是「長方形」吧！";
+                                setTimeout(() => {
+                                    selectedCards.forEach(i => {
+                                        buttons[i].classList.remove('border-sky-500', 'bg-sky-50', 'ring-4', 'ring-sky-200');
+                                        buttons[i].classList.add('border-amber-400');
+                                    });
+                                    selectedCards = [];
+                                    setTaskProgress(0);
+                                }, 850);
+                            }
+                        }
+                    };
+                });
+            }
+
+            // ---------------------------------------------------------
+            // 步驟 6：配對相同長度的雙提把 (4 選 2 長度配對)
+            // ---------------------------------------------------------
+            else if (index === 5) {
+                let selectedHandles = [];
+                let isMatched = false;
+
+                const handlesData = [
+                    {
+                        id: 'short-handle',
+                        isTarget: false,
+                        label: '短提把 (18cm)',
+                        svg: `
+                            <path d="M32 62 C32 34, 68 34, 68 62" stroke="#B69B74" stroke-width="10" fill="none" stroke-linecap="round"/>
+                            <path d="M32 62 C32 34, 68 34, 68 62" stroke="#EADBC8" stroke-width="2.5" stroke-dasharray="4 3" fill="none"/>
+                        `
+                    },
+                    {
+                        id: 'std-handle-1',
+                        isTarget: true,
+                        label: '標準提把 A (30cm)',
+                        svg: `
+                            <path d="M18 62 C18 16, 82 16, 82 62" stroke="#B69B74" stroke-width="11" fill="none" stroke-linecap="round"/>
+                            <path d="M18 62 C18 16, 82 16, 82 62" stroke="#EADBC8" stroke-width="3" stroke-dasharray="4 3" fill="none"/>
+                            <rect x="11" y="56" width="14" height="9" rx="2" fill="#8C7352"/>
+                            <rect x="75" y="56" width="14" height="9" rx="2" fill="#8C7352"/>
+                        `
+                    },
+                    {
+                        id: 'long-handle',
+                        isTarget: false,
+                        label: '超長背帶 (48cm)',
+                        svg: `
+                            <path d="M8 65 C8 -4, 92 -4, 92 65" stroke="#9E825C" stroke-width="10" fill="none" stroke-linecap="round"/>
+                            <path d="M8 65 C8 -4, 92 -4, 92 65" stroke="#EADBC8" stroke-width="2.5" stroke-dasharray="4 3" fill="none"/>
+                        `
+                    },
+                    {
+                        id: 'std-handle-2',
+                        isTarget: true,
+                        label: '標準提把 B (30cm)',
+                        svg: `
+                            <path d="M18 62 C18 16, 82 16, 82 62" stroke="#B69B74" stroke-width="11" fill="none" stroke-linecap="round"/>
+                            <path d="M18 62 C18 16, 82 16, 82 62" stroke="#EADBC8" stroke-width="3" stroke-dasharray="4 3" fill="none"/>
+                            <rect x="11" y="56" width="14" height="9" rx="2" fill="#8C7352"/>
+                            <rect x="75" y="56" width="14" height="9" rx="2" fill="#8C7352"/>
+                        `
+                    }
+                ];
+
+                const container = document.createElement('div');
+                container.className = "relative w-full max-w-md h-64 flex flex-col items-center justify-center mt-8 px-3";
+
+                container.innerHTML = `
+                    <div class="grid grid-cols-2 gap-3 w-full max-w-xs">
+                        ${handlesData.map((item, idx) => `
+                            <button data-idx="${idx}" class="handle-choice-btn bg-white/95 hover:bg-amber-50 rounded-2xl border-3 border-amber-400 p-2 flex flex-col items-center justify-center shadow-sm transition-all cursor-pointer active:scale-95">
+                                <svg viewBox="0 0 100 72" class="w-24 h-16">
+                                    ${item.svg}
+                                </svg>
+                                <span class="text-xs font-black text-amber-900 mt-0.5">${item.label}</span>
+                            </button>
+                        `).join('')}
+                    </div>
+                `;
+                interactiveLayer.appendChild(container);
+
+                const buttons = container.querySelectorAll('.handle-choice-btn');
+                buttons.forEach(btn => {
+                    btn.onclick = () => {
+                        if (isMatched) return;
+                        const idx = parseInt(btn.dataset.idx);
+
+                        if (selectedHandles.includes(idx)) {
+                            selectedHandles = selectedHandles.filter(i => i !== idx);
+                            btn.classList.remove('border-sky-500', 'bg-sky-50', 'ring-4', 'ring-sky-200');
+                            btn.classList.add('border-amber-400');
+                            setTaskProgress(selectedHandles.length * 50);
+                            return;
+                        }
+
+                        if (selectedHandles.length >= 2) return;
+
+                        selectedHandles.push(idx);
+                        playSound('pop');
+                        btn.classList.remove('border-amber-400');
+                        btn.classList.add('border-sky-500', 'bg-sky-50', 'ring-4', 'ring-sky-200');
+                        setTaskProgress(selectedHandles.length * 50);
+
+                        if (selectedHandles.length === 2) {
+                            const first = handlesData[selectedHandles[0]];
+                            const second = handlesData[selectedHandles[1]];
+
+                            if (first.isTarget && second.isTarget) {
+                                isMatched = true;
+                                selectedHandles.forEach(i => {
+                                    buttons[i].classList.remove('border-sky-500', 'bg-sky-50', 'ring-sky-200');
+                                    buttons[i].classList.add('border-emerald-500', 'bg-emerald-50', 'ring-4', 'ring-emerald-200');
+                                });
+                                completeCurrentStep();
+                            } else {
+                                boySpeech.textContent = "這兩條提把一長一短，背起來會歪歪的喔！請找出兩條都是「30cm」的標準提把！";
+                                setTimeout(() => {
+                                    selectedHandles.forEach(i => {
+                                        buttons[i].classList.remove('border-sky-500', 'bg-sky-50', 'ring-4', 'ring-sky-200');
+                                        buttons[i].classList.add('border-amber-400');
+                                    });
+                                    selectedHandles = [];
+                                    setTaskProgress(0);
+                                }, 850);
+                            }
+                        }
+                    };
+                });
+            }
+
+            // ---------------------------------------------------------
+            // 步驟 7：左右滑動燙上襯布／織布
+            // ---------------------------------------------------------
+            else if (index === 6) {
+                createHorizontalIroningStage({
+                    isStep7: true,
+                    onComplete: () => completeCurrentStep()
+                });
+            }
+
+            // ---------------------------------------------------------
+            // 步驟 8：人物踩著車縫機並按他的腳進行裁縫 + 翻面
+            // ---------------------------------------------------------
+            else if (index === 7) {
+                let sewCount = 0;
+                const container = document.createElement('div');
+                container.className = "relative w-full max-w-sm h-64 flex flex-col items-center justify-center mt-8 px-2";
+
+                container.innerHTML = `
+                    <!-- 人物坐姿踩車縫機完整插畫 -->
+                    <div class="relative w-76 h-48 bg-amber-50/90 rounded-2xl border-3 border-amber-400 shadow-inner flex items-center justify-center overflow-hidden">
+                        <svg id="boySewingSvg" viewBox="0 0 280 185" class="w-full h-full">
+                            <!-- 工作桌與縫紉機桌腳 -->
+                            <rect x="20" y="95" width="155" height="8" rx="3" fill="#C99E67"/>
+                            <rect x="35" y="103" width="8" height="72" fill="#8C6239"/>
+                            <rect x="145" y="103" width="8" height="72" fill="#8C6239"/>
+
+                            <!-- 桌上白色縫紉機 -->
+                            <g id="machineHead">
+                                <!-- 底座 -->
+                                <rect x="32" y="83" width="82" height="12" rx="4" fill="#E2E8F0" stroke="#475569" stroke-width="2"/>
+                                <!-- 機身立柱與橫臂 -->
+                                <path d="M40 83 L40 42 C40 34, 48 30, 58 30 L102 30 C108 30, 112 35, 112 42 L112 54 L94 54 L94 48 L60 48 L60 83 Z" fill="#F8FAFC" stroke="#475569" stroke-width="2.5"/>
+                                <!-- 線軸 -->
+                                <rect x="52" y="18" width="10" height="12" rx="2" fill="#38BDF8" stroke="#0369A1" stroke-width="1.5"/>
+                                <!-- 縫紉機針頭 (會上下震動) -->
+                                <line id="sewingNeedle" x1="102" y1="54" x2="102" y2="74" stroke="#334155" stroke-width="2.5"/>
+                                <!-- 正在車縫的碎花電腦袋 -->
+                                <rect x="85" y="72" width="38" height="11" rx="3" fill="#FAF8F5" stroke="#C83E4D" stroke-width="2"/>
+                            </g>
+
+                            <!-- 紅衣小男孩坐姿人物 -->
+                            <g>
+                                <!-- 椅子 -->
+                                <rect x="188" y="118" width="44" height="7" rx="3" fill="#B45309"/>
+                                <rect x="206" y="125" width="8" height="50" fill="#78350F"/>
+
+                                <!-- 小男孩腿部與腳掌 (可點擊互動區) -->
+                                <g id="boyFootGroup" class="cursor-pointer transition-transform duration-100" style="transform-origin: 185px 115px;">
+                                    <!-- 大腿與短褲 -->
+                                    <path d="M195 108 L152 115 L152 128 L195 122 Z" fill="#334155"/>
+                                    <!-- 小腿 -->
+                                    <path d="M154 122 L134 156 L146 158 L164 124 Z" fill="#FCD5B5"/>
+                                    <!-- 紅色運動鞋 (腳) -->
+                                    <path d="M116 156 C116 148, 138 148, 148 156 L148 166 L114 166 Z" fill="#EF4444" stroke="#7F1D1D" stroke-width="2"/>
+                                    <rect x="114" y="163" width="34" height="4" rx="2" fill="#FFFFFF"/>
+                                </g>
+
+                                <!-- 縫紉機腳踏板 -->
+                                <polygon id="footPedal" points="102,172 138,162 142,168 104,176" fill="#64748B" stroke="#1E293B" stroke-width="2"/>
+
+                                <!-- 身體 (紅衣服) -->
+                                <path d="M185 68 C185 56, 222 56, 222 68 L226 112 L182 112 Z" fill="#EF4444" stroke="#991B1B" stroke-width="2"/>
+                                <!-- 手臂伸向縫紉機扶著布料 -->
+                                <path d="M190 74 L132 76" stroke="#EF4444" stroke-width="12" stroke-linecap="round"/>
+                                <circle cx="128" cy="76" r="6" fill="#FCD5B5"/>
+
+                                <!-- 頭部 -->
+                                <circle cx="204" cy="40" r="21" fill="#FCD5B5" stroke="#78350F" stroke-width="2"/>
+                                <!-- 頭髮 -->
+                                <path d="M183 38 C183 16, 225 16, 225 38 C220 26, 210 24, 198 28 C190 25, 185 30, 183 38 Z" fill="#4A2E1B"/>
+                                <!-- 專注眼神 (看向前方縫紉機) -->
+                                <circle cx="194" cy="40" r="2.5" fill="#3B2314"/>
+                                <path d="M190 48 Q195 51 200 48" stroke="#3B2314" stroke-width="2" fill="none" stroke-linecap="round"/>
+                            </g>
+                        </svg>
+
+                        <!-- 提示點擊小男孩的腳與踏板 -->
+                        <button id="pressFootBtn" class="absolute bottom-2 left-24 bg-red-500 hover:bg-red-600 text-white text-xs font-black px-3 py-1.5 rounded-full border-2 border-white shadow-lg hint-pulse cursor-pointer flex items-center gap-1">
+                            <span>👟</span> <span>按小男孩的腳踩踏板 (<span id="sewCountText">0</span>/4)</span>
+                        </button>
+                    </div>
+                `;
+                interactiveLayer.appendChild(container);
+
+                const pressFootBtn = document.getElementById('pressFootBtn');
+                const boyFootGroup = document.getElementById('boyFootGroup');
+                const footPedal = document.getElementById('footPedal');
+                const sewingNeedle = document.getElementById('sewingNeedle');
+                const sewCountText = document.getElementById('sewCountText');
+
+                function triggerFootSew() {
+                    if (sewCount >= 4) return;
+                    sewCount++;
+                    sewCountText.textContent = sewCount;
+                    playSound('action');
+                    setTaskProgress((sewCount / 4) * 100);
+
+                    // 腳踩踏板與針頭上下車縫動畫
+                    boyFootGroup.style.transform = "rotate(-10deg) translateY(4px)";
+                    footPedal.style.transform = "translateY(3px)";
+                    sewingNeedle.classList.add('sewing-active');
+
+                    setTimeout(() => {
+                        boyFootGroup.style.transform = "rotate(0deg) translateY(0px)";
+                        footPedal.style.transform = "translateY(0px)";
+                        sewingNeedle.classList.remove('sewing-active');
+                    }, 350);
+
+                    if (sewCount === 4) {
+                        pressFootBtn.classList.remove('hint-pulse', 'bg-red-500');
+                        pressFootBtn.classList.add('bg-emerald-600');
+                        pressFootBtn.innerHTML = "✅ 車縫與翻面大功告成！";
+                        completeCurrentStep();
+                    }
+                }
+
+                pressFootBtn.onclick = triggerFootSew;
+                boyFootGroup.onclick = triggerFootSew;
+            }
+        }
+
+        // 上一步 / 下一步按鈕監聽
+        prevStepBtn.onclick = () => {
+            if (currentStepIndex > 0) {
+                playSound('pop');
+                loadStep(currentStepIndex - 1);
+            }
+        };
+
+        nextStepBtn.onclick = () => {
+            if (!completedSteps[currentStepIndex]) return;
+            if (currentStepIndex < 7) {
+                playSound('pop');
+                loadStep(currentStepIndex + 1);
+            } else {
+                // 顯示最終完成慶祝視窗
+                playSound('victory');
+                victoryModal.classList.remove('hidden');
+                victoryModal.classList.add('flex');
+            }
+        };
+
+        // 重新開始遊戲
+        restartGameBtn.onclick = () => {
+            completedSteps = new Array(8).fill(false);
+            victoryModal.classList.add('hidden');
+            victoryModal.classList.remove('flex');
+            loadStep(0);
+        };
+
+        // 啟動遊戲載入第 1 步
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', () => loadStep(0));
+        } else {
+            loadStep(0);
+        }
+    </script>
+</body>
+</html>
